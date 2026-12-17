@@ -6,7 +6,7 @@ endif()
 
 project(
     Phantasm
-    VERSION 1.3.4
+    VERSION 1.3.5
     LANGUAGES CXX
 )
 
@@ -89,9 +89,10 @@ find_package(directxtex CONFIG REQUIRED)
 find_package(directxmath CONFIG REQUIRED)
 find_package(fmt CONFIG REQUIRED)
 find_package(spdlog CONFIG REQUIRED)
-find_package(xbyak CONFIG REQUIRED)
+
 find_package(CommonLibSSE CONFIG REQUIRED)
 find_package(nlohmann_json CONFIG REQUIRED)
+find_package(Vulkan REQUIRED)
 
 set(PLUGIN_NAME "${PROJECT_NAME}")
 set(PLUGIN_AUTHOR "Severause")
@@ -155,23 +156,23 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
 # turns it on (src/NeuralInProc.h): NVIDIA DLSS NR through the graphics driver's NGX core, or through the feature
 # library's own entry points for a copy that core does not take. Both are found on the player's machine and called by
 # export name (nr/Ngx.h, Phantasm's own statement of the interface), so the library holds none of NVIDIA's code and
-# needs none of its SDK. It is built only when PHANTASM_NR_VULKAN names a folder holding Khronos's Vulkan headers
-# (vulkan/vulkan.h; Apache-2.0 or MIT), which are not in the repository. nr/PhantasmNR.def names its exports.
-set(PHANTASM_NR_VULKAN "" CACHE PATH "Folder holding Khronos's Vulkan headers (vulkan/vulkan.h), for PhantasmNRInProc.dll")
-if(PHANTASM_NR_VULKAN)
-    add_library(PhantasmNRInProc SHARED nr/PhantasmNR.cpp nr/PhantasmNR.def)
-    target_include_directories(PhantasmNRInProc PRIVATE nr src/core)
-    target_include_directories(PhantasmNRInProc SYSTEM PRIVATE "${PHANTASM_NR_VULKAN}")
-    target_compile_definitions(PhantasmNRInProc PRIVATE NOMINMAX UNICODE _UNICODE)
-    target_link_libraries(PhantasmNRInProc PRIVATE advapi32 wintrust)
-    # The static C runtime, as Phantasm.dll: it asks for no runtime the player may lack.
-    set_property(TARGET PhantasmNRInProc PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
-    set_property(TARGET PhantasmNRInProc PROPERTY INTERPROCEDURAL_OPTIMIZATION OFF)
-    if(MSVC)
-        target_compile_options(PhantasmNRInProc PRIVATE /W4 /permissive- /utf-8 /Zi /external:anglebrackets /external:W0)
-        target_link_options(PhantasmNRInProc PRIVATE /DEBUG /OPT:REF /OPT:ICF /PDBALTPATH:%_PDB%)
-    endif()
+# needs none of its SDK. nr/PhantasmNR.def names its exports.
+
+add_library(PhantasmNRInProc SHARED nr/PhantasmNR.cpp nr/PhantasmNR.def)
+target_include_directories(PhantasmNRInProc PRIVATE nr src/core)
+target_link_libraries(PhantasmNRInProc PRIVATE Vulkan::Vulkan)
+target_include_directories(PhantasmNRInProc PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
+#target_include_directories(PhantasmNRInProc SYSTEM PRIVATE "${PHANTASM_NR_VULKAN}")
+target_compile_definitions(PhantasmNRInProc PRIVATE NOMINMAX UNICODE _UNICODE)
+target_link_libraries(PhantasmNRInProc PRIVATE advapi32 wintrust)
+# The static C runtime, as Phantasm.dll: it asks for no runtime the player may lack.
+set_property(TARGET PhantasmNRInProc PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+set_property(TARGET PhantasmNRInProc PROPERTY INTERPROCEDURAL_OPTIMIZATION OFF)
+if(MSVC)
+    target_compile_options(PhantasmNRInProc PRIVATE /W4 /permissive- /utf-8 /Zi /external:anglebrackets /external:W0)
+    target_link_options(PhantasmNRInProc PRIVATE /DEBUG /OPT:REF /OPT:ICF /PDBALTPATH:%_PDB%)
 endif()
+
 
 # The development probe: a second SKSE plugin that is a Phantasm client through the public header only, with its own
 # Magelight page (testclient/). Never shipped.

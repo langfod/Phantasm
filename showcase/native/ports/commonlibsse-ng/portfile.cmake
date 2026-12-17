@@ -53,7 +53,7 @@ vcpkg_cmake_configure(
     SOURCE_PATH "${SOURCE_PATH}"
     OPTIONS
         -DBUILD_TESTS=OFF
-        -DSKSE_SUPPORT_XBYAK=ON
+        -DSKSE_SUPPORT_XBYAK=OFF
         # SE + AE + VR universal build (openvr staged above; VR handle-id fix
         # applied above). The plugin delay-loads openvr_api.dll so the flat
         # SE/AE build has no hard dependency on it — see Native/CMakeLists.txt.

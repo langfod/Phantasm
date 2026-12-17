@@ -49,59 +49,37 @@ string(REPLACE
 file(WRITE "${_bsph}" "${_bsph_txt}")
 # --------------------------------------------------------------------------
 
-vcpkg_cmake_configure(
+
+vcpkg_configure_cmake(
     SOURCE_PATH "${SOURCE_PATH}"
-    OPTIONS
-        -DBUILD_TESTS=OFF
-        -DSKSE_SUPPORT_XBYAK=ON
-        # SE + AE + VR universal build (openvr staged above; VR handle-id fix
-        # applied above). The plugin delay-loads openvr_api.dll so the flat
-        # SE/AE build has no hard dependency on it — see Native/CMakeLists.txt.
-        -DENABLE_SKYRIM_VR=ON
+    PREFER_NINJA
+    OPTIONS -DBUILD_TESTS=off -DSKSE_SUPPORT_XBYAK=off
 )
 
-vcpkg_cmake_install()
+vcpkg_install_cmake()
 
-# Propagate the openvr headers to CONSUMERS. CommonLibVR's installed
-# BSVRInterface.h does `#include "openvr.h"`, but CommonLib exposes the openvr
-# include dir only as a BUILD_INTERFACE (used to build itself, not propagated to
-# downstream). Install the openvr headers into the package include dir so plugins
-# compiling against this VR-enabled CommonLib can resolve "openvr.h".
-file(GLOB _openvr_headers "${SOURCE_PATH}/extern/openvr/headers/*.h")
-file(INSTALL ${_openvr_headers} DESTINATION "${CURRENT_PACKAGES_DIR}/include")
-
+# Fix up CMake config files - CommonLibVR installs as CommonLibSSE
+# Rename to CommonLibSSE to match the port name for find_package()
 vcpkg_cmake_config_fixup(PACKAGE_NAME CommonLibSSE CONFIG_PATH lib/cmake/CommonLibSSE)
 
-# Ship the openvr import lib WITH the package and point the exported target at it.
-# CommonLibVR links openvr_api.lib by ABSOLUTE build-tree path, and that path lands verbatim in the installed
-# CommonLibSSE-targets.cmake: it resolves only on the machine that built the port with its buildtrees intact, so a
-# package from vcpkg's binary cache (CI, a fresh clone, a buildtrees clean) fails to link without this.
-file(INSTALL "${SOURCE_PATH}/extern/openvr/lib/win64/openvr_api.lib" DESTINATION "${CURRENT_PACKAGES_DIR}/lib")
-file(INSTALL "${SOURCE_PATH}/extern/openvr/lib/win64/openvr_api.lib" DESTINATION "${CURRENT_PACKAGES_DIR}/debug/lib")
-file(GLOB_RECURSE _clvr_targets "${CURRENT_PACKAGES_DIR}/share/CommonLibSSE/CommonLibSSE-targets.cmake")
-foreach(_t IN LISTS _clvr_targets)
-    vcpkg_replace_string("${_t}"
-        "${SOURCE_PATH}/extern/openvr/lib/win64/openvr_api.lib"
-        "\${_IMPORT_PREFIX}/lib/openvr_api.lib")
-endforeach()
+file(INSTALL "${OPENVR_SOURCE_PATH}/headers/openvr.h" DESTINATION ${CURRENT_PACKAGES_DIR}/include)
+file(INSTALL "${SOURCE_PATH}/cmake/CommonLibSSE.cmake" DESTINATION "${CURRENT_PACKAGES_DIR}/share/CommonLibSSE")
 
-# Some downstream projects look for CommonLibSSE.cmake at share/CommonLibSSE/.
-# Mirror the upstream layout.
-file(GLOB CMAKE_CONFIGS "${CURRENT_PACKAGES_DIR}/share/CommonLibSSE/CommonLibSSE/*.cmake")
-if(CMAKE_CONFIGS)
-    file(INSTALL ${CMAKE_CONFIGS} DESTINATION "${CURRENT_PACKAGES_DIR}/share/CommonLibSSE")
-endif()
-if(EXISTS "${SOURCE_PATH}/cmake/CommonLibSSE.cmake")
-    file(INSTALL "${SOURCE_PATH}/cmake/CommonLibSSE.cmake" DESTINATION "${CURRENT_PACKAGES_DIR}/share/CommonLibSSE")
-endif()
+# Install openvr_api.lib so its path in the exported targets file is relocatable
+file(INSTALL "${OPENVR_SOURCE_PATH}/lib/win64/openvr_api.lib" DESTINATION "${CURRENT_PACKAGES_DIR}/lib")
 
-vcpkg_copy_pdbs()
+# Patch the absolute buildtrees path to openvr_api.lib that CMake bakes into the exported targets
+set(_openvr_repl [[:${_IMPORT_PREFIX}/lib/openvr_api.lib]])
+file(READ "${CURRENT_PACKAGES_DIR}/share/CommonLibSSE/CommonLibSSE-targets.cmake" _targets)
+string(REGEX REPLACE
+    ":[A-Za-z]:[^;\"<>]*/openvr_api\\.lib"
+    "${_openvr_repl}"
+    _targets "${_targets}")
+file(WRITE "${CURRENT_PACKAGES_DIR}/share/CommonLibSSE/CommonLibSSE-targets.cmake" "${_targets}")
 
-file(REMOVE_RECURSE "${CURRENT_PACKAGES_DIR}/debug/include")
-file(REMOVE_RECURSE "${CURRENT_PACKAGES_DIR}/share/CommonLibSSE/CommonLibSSE")
-
-file(
-    INSTALL "${SOURCE_PATH}/LICENSE"
-    DESTINATION "${CURRENT_PACKAGES_DIR}/share/${PORT}"
-    RENAME copyright
+file(REMOVE_RECURSE
+    "${CURRENT_PACKAGES_DIR}/debug/include"
+    "${CURRENT_PACKAGES_DIR}/debug/share"
 )
+
+vcpkg_install_copyright(FILE_LIST "${SOURCE_PATH}/LICENSE")

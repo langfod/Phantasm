@@ -1,17 +1,21 @@
 {
   "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg-tool/main/docs/vcpkg.schema.json",
-  "name": "phantasm",
-  "version-string": "1.3.4",
-  "description": "Phantasm - a shared actor renderer for Skyrim SE/AE",
   "dependencies": [
     "commonlibsse-ng",
-    "directxtk",
     "directxtex",
     "directxmath",
     "fmt",
-    "rapidcsv",
     "spdlog",
-    "xbyak",
-    "nlohmann-json"
+    "nlohmann-json",
+    "vulkan"
+  ],
+  "overrides": [
+    { "name": "cuda", "version": "10.1#13" },
+    { "name": "glslang", "version": "16.7.0" },
+    { "name": "vulkan", "version": "2023-12-17" },
+    { "name": "vulkan-headers", "version": "1.4.363.0" },
+    { "name": "vulkan-loader", "version": "1.4.363.0" },
+    { "name": "spirv-headers", "version": "1.4.363.0" },
+    { "name": "spirv-tools", "version": "1.4.363.0" }
   ]
 }
